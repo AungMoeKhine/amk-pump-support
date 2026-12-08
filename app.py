@@ -216,7 +216,7 @@ def fetch_registry_data(device_id):
         return "error"
 
     try:
-        response = requests.get(REGISTRY_URL, params={"id": device_id}, timeout=8)
+        response = requests.get(REGISTRY_URL, params={"id": device_id}, timeout=15)
         response.raise_for_status()
         data = response.json()
         if not isinstance(data, dict) or "error" in data:
@@ -347,9 +347,17 @@ if prompt := st.chat_input(L['placeholder']):
                    - Cloud Access (အဝေးထိန်းစနစ် သက်တမ်း): [Cloud Expiry Date] ([Cloud Days Remaining])
                 """
             elif reg_data == "error":
-                registry_context = "\nSYSTEM NOTE: Registry database is temporarily offline."
+                registry_context = """
+                SYSTEM NOTE: Registry database is temporarily offline or timed out.
+                STRICT INSTRUCTION: Do NOT guess, invent, or use any example dates.
+                Tell the user the registry check timed out or is temporarily unavailable, and ask them to resend the Device ID in a few seconds or contact +95-9-977880406.
+                """
             else:
-                registry_context = f"\nSYSTEM NOTE: Device ID {device_id} not found in database."
+                registry_context = f"""
+                SYSTEM NOTE: Device ID {device_id} was NOT found in the database.
+                STRICT INSTRUCTION: Do NOT invent any warranty or cloud dates.
+                Tell the user that Device ID {device_id} was not found and ask them to double-check the ID or contact +95-9-977880406.
+                """
 
     with st.chat_message("assistant", avatar=LOGO_URL):
         # ALL ORIGINAL INSTRUCTIONS ARE KEPT BELOW
@@ -381,8 +389,8 @@ if prompt := st.chat_input(L['placeholder']):
         - FORMAT: Use bullet points for steps and bold text for key warnings or prices.
         
         COMMUNICATION:
-        - When reporting Expiry/Warranty, always show both Date and Days. 
-        - Format: 29-May-2027 (311 Days) or 29-May-2027 (၃၁၁ ရက်).
+        - When reporting Expiry/Warranty from CRITICAL REGISTRY DATA, always show both Date and Days.
+        - Example format only (NEVER copy or invent dates): DD-MMM-YYYY (XXX Days) or DD-MMM-YYYY (XXX ရက်).
         - Reply in the language the user used (English/Myanmar).
         - If info is missing from knowledge base, say: "Please contact support at +95-9-977880406."
         """
