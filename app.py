@@ -11,7 +11,7 @@ import re        # NEW: For finding Device IDs in text
 # ---------------------------------------------------------
 
 LOGO_URL = "https://raw.githubusercontent.com/AungMoeKhine/smart_water_pump-control/main/logo.png"
-REGISTRY_URL = "https://script.google.com/macros/s/AKfycbzNMBACyZpgB6JTTC2UqqmSQ6zj84X24bAAFx0ZmHSOg4ZQFdJoldERj8YlodjYyg4h4w/exec"
+REGISTRY_URL = st.secrets.get("REGISTRY_URL", "")
 MODEL_NAME = st.secrets.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
 DEVICE_ID_PATTERN = re.compile(r"\b[A-Z0-9_-]{8,12}\b")
 MAX_PROMPT_CHARS = 1200
@@ -125,6 +125,9 @@ st.markdown(f"""
 # This iframe injects JavaScript into the parent window to catch all clicks
 st.iframe(
     """
+    <!DOCTYPE html>
+    <html>
+    <body>
     <script>
     const doc = window.parent.document;
     if (!doc.__amkHapticAttached) {
@@ -149,9 +152,11 @@ st.iframe(
         }, true);
     }
     </script>
+    </body>
+    </html>
     """,
-    height="content",
-    width="content",
+    height=1,
+    width=1,
 )
 
 # ---------------------------------------------------------
@@ -207,6 +212,8 @@ def fetch_registry_data(device_id):
     device_id = normalize_device_id(device_id)
     if not device_id:
         return None
+    if not REGISTRY_URL:
+        return "error"
 
     try:
         response = requests.get(REGISTRY_URL, params={"id": device_id}, timeout=8)
