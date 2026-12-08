@@ -1,6 +1,5 @@
-import streamlit.components.v1 as components
 import streamlit as st
-import google.generativeai as genai
+from google import genai
 import datetime
 from streamlit_gsheets import GSheetsConnection
 import pandas as pd
@@ -29,8 +28,7 @@ if not api_key:
     st.error("GEMINI_API_KEY is missing from Streamlit secrets.")
     st.stop()
 
-genai.configure(api_key=api_key)
-model = genai.GenerativeModel(MODEL_NAME)
+client = genai.Client(api_key=api_key)
 
 # ---------------------------------------------------------
 # 2. BILINGUAL UI & LANGUAGE LOGIC
@@ -124,33 +122,36 @@ st.markdown(f"""
     <div class="sub-caption">{L['caption']}</div>
     """, unsafe_allow_html=True)
 
-# This component injects JavaScript into the parent window to catch all clicks
-components.html(
+# This iframe injects JavaScript into the parent window to catch all clicks
+st.iframe(
     """
     <script>
-    const executeHaptic = () => {
-        if (window.navigator && window.navigator.vibrate) {
-            window.navigator.vibrate(60); // 60ms vibration
-        }
-    };
-
-    // Use window.parent to catch clicks outside the iframe (Streamlit's main UI)
     const doc = window.parent.document;
-    
-    doc.addEventListener('click', (e) => {
-        // Target anything that looks like a button (radio buttons, chat send, clear history)
-        const isButton = e.target.tagName === 'BUTTON' || 
-                         e.target.closest('button') || 
-                         e.target.closest('[role="radiogroup"]');
-        
-        if (isButton) {
-            executeHaptic();
-        }
-    }, true);
+    if (!doc.__amkHapticAttached) {
+        doc.__amkHapticAttached = true;
+
+        const executeHaptic = () => {
+            if (window.navigator && window.navigator.vibrate) {
+                window.navigator.vibrate(60); // 60ms vibration
+            }
+        };
+
+        // Use window.parent to catch clicks outside the iframe (Streamlit's main UI)
+        doc.addEventListener('click', (e) => {
+            // Target anything that looks like a button (radio buttons, chat send, clear history)
+            const isButton = e.target.tagName === 'BUTTON' || 
+                             e.target.closest('button') || 
+                             e.target.closest('[role="radiogroup"]');
+            
+            if (isButton) {
+                executeHaptic();
+            }
+        }, true);
+    }
     </script>
     """,
-    height=0,
-    width=0,
+    height="content",
+    width="content",
 )
 
 # ---------------------------------------------------------
@@ -382,7 +383,10 @@ if prompt := st.chat_input(L['placeholder']):
         full_prompt = f"{context}\n\nUSER QUESTION: {prompt}"
 
         try:
-            response = model.generate_content(full_prompt, stream=True)
+            response = client.models.generate_content_stream(
+                model=MODEL_NAME,
+                contents=full_prompt,
+            )
             full_response = st.write_stream(
                 chunk.text for chunk in response if getattr(chunk, "text", None)
             )
