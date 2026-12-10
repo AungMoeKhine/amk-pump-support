@@ -12,7 +12,7 @@ import re        # NEW: For finding Device IDs in text
 
 LOGO_URL = "https://raw.githubusercontent.com/AungMoeKhine/smart_water_pump-control/main/logo.png"
 REGISTRY_URL = st.secrets.get("REGISTRY_URL", "")
-MODEL_NAME = st.secrets.get("GEMINI_MODEL", "gemini-2.5-flash")
+MODEL_NAME = st.secrets.get("GEMINI_MODEL", "gemini-3.8-flash")
 DEVICE_ID_PATTERN = re.compile(r"\b(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{8,12}\b")
 MAX_PROMPT_CHARS = 1200
 MAX_LOG_CHARS = 2000
