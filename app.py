@@ -12,15 +12,15 @@ import re        # NEW: For finding Device IDs in text
 
 LOGO_URL = "https://raw.githubusercontent.com/AungMoeKhine/smart_water_pump-control/main/logo.png"
 REGISTRY_URL = st.secrets.get("REGISTRY_URL", "")
-MODEL_NAME = st.secrets.get("GEMINI_MODEL", "gemini-3.1-flash-lite")
+MODEL_NAME = st.secrets.get("GEMINI_MODEL", "gemini-2.5-flash")
 DEVICE_ID_PATTERN = re.compile(r"\b(?=[A-Z0-9_-]*[A-Z])(?=[A-Z0-9_-]*\d)[A-Z0-9_-]{8,12}\b")
 MAX_PROMPT_CHARS = 1200
 MAX_LOG_CHARS = 2000
 
 st.set_page_config(
-    page_title="AMK AI Support", 
+    page_title="AMK AI Support",
     page_icon="💧",
-    initial_sidebar_state="expanded" # Keeps sidebar visible
+    initial_sidebar_state="expanded"  # Keeps sidebar visible
 )
 
 api_key = st.secrets.get("GEMINI_API_KEY", "")
@@ -165,8 +165,10 @@ st.iframe(
 @st.cache_data
 def load_knowledge_data():
     try:
-        with open("source_code.cpp", "r") as f: code_data = f.read(10000)
-        with open("manual.txt", "r") as f: manual_data = f.read()
+        with open("source_code.cpp", "r", encoding="utf-8") as f:
+            code_data = f.read(10000)
+        with open("manual.txt", "r", encoding="utf-8") as f:
+            manual_data = f.read()
         return f"TECHNICAL_CODE_CONTEXT:\n{code_data}\n\nSALES_AND_USER_MANUAL:\n{manual_data}"
     except Exception:
         return "Knowledge base unavailable."
@@ -235,29 +237,27 @@ def change_language():
     pass
 
 with st.sidebar:
-
     st.image(LOGO_URL, width=80)
-
     st.markdown(f"### {L['sidebar_head']}")
-    
+
     # Language Switcher with Instant Update
     st.radio(
-        "Language / ဘာသာစကား", 
-        ["English", "Myanmar"], 
-        key="language", 
+        "Language / ဘာသာစကား",
+        ["English", "Myanmar"],
+        key="language",
         on_change=change_language
     )
-    
+
     # Refresh 'L' immediately after the radio button so sidebar buttons update too
     L = ui[st.session_state.language]
-    
+
     st.divider()
-    
+
     # Clear History Button
     if st.button(L['clear_btn'], use_container_width=True):
         st.session_state.messages = []
         st.rerun()
-    
+
     st.divider()
     st.write(f"📞 {L['contact']}: +95-9-977880406")
     st.info(L['instr'])
@@ -273,13 +273,13 @@ def log_to_sheet(user_id, question, answer):
             "Cloud_ID": safe_text(user_id, fallback="Unknown_User", max_len=32),
             "User_Question": clip_for_log(question),
             "AI_Response": clip_for_log(answer),
-            "Error_Code": "None" 
+            "Error_Code": "None"
         }])
         existing_data = conn.read(worksheet="Analytics", ttl=0)
         updated_data = pd.concat([existing_data, new_row], ignore_index=True)
         conn.update(data=updated_data, worksheet="Analytics")
     except Exception as exc:
-        print(f"Analytics logging failed: {exc}")
+        print(f"Analytics logging failed: {exc}", flush=True)
 
 # ---------------------------------------------------------
 # 9. CHAT LOGIC (Expert Persona + Strict Security)
@@ -289,7 +289,7 @@ user_id_from_url = safe_text(st.query_params.get("id", "Unknown_User"), fallback
 
 if is_expired_status:
     st.error(L['expired'])
-    st.stop() 
+    st.stop()
 
 if "messages" not in st.session_state:
     st.session_state.messages = []
@@ -394,7 +394,7 @@ if prompt := st.chat_input(L['placeholder']):
         - Reply in the language the user used (English/Myanmar).
         - If info is missing from knowledge base, say: "Please contact support at +95-9-977880406."
         """
-        
+
         full_prompt = f"{context}\n\nUSER QUESTION: {prompt}"
 
         try:
@@ -405,8 +405,10 @@ if prompt := st.chat_input(L['placeholder']):
             full_response = st.write_stream(
                 chunk.text for chunk in response if getattr(chunk, "text", None)
             )
-            st.session_state.messages.append({"role": "assistant", "content": full_response})
-            log_to_sheet(user_id_from_url, prompt, full_response)
+            final_text = full_response if isinstance(full_response, str) else ""
+            if final_text:
+                st.session_state.messages.append({"role": "assistant", "content": final_text})
+                log_to_sheet(user_id_from_url, prompt, final_text)
         except Exception as exc:
-            print(f"Gemini response failed: {exc}")
+            print(f"Gemini response failed: {exc}", flush=True)
             st.error(L['busy'])
