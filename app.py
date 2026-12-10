@@ -411,4 +411,28 @@ if prompt := st.chat_input(L['placeholder']):
                 log_to_sheet(user_id_from_url, prompt, final_text)
         except Exception as exc:
             print(f"Gemini response failed: {exc}", flush=True)
-            st.error(L['busy'])
+            err_str = str(exc)
+            if "503" in err_str or "UNAVAILABLE" in err_str:
+                try:
+                    time.sleep(1.5)
+                    response = client.models.generate_content_stream(
+                        model=MODEL_NAME,
+                        contents=prompt,
+                        config=types.GenerateContentConfig(
+                            system_instruction=context,
+                            max_output_tokens=2048,
+                            temperature=0.4,
+                        ),
+                    )
+                    full_response = st.write_stream(
+                        chunk.text for chunk in response if getattr(chunk, "text", None)
+                    )
+                    final_text = full_response if isinstance(full_response, str) else ""
+                    if final_text:
+                        st.session_state.messages.append({"role": "assistant", "content": final_text})
+                        log_to_sheet(user_id_from_url, prompt, final_text)
+                except Exception as retry_exc:
+                    print(f"Gemini retry failed: {retry_exc}", flush=True)
+                    st.error(L['busy'])
+            else:
+                st.error(L['busy'])
